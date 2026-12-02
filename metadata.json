@@ -1,0 +1,6 @@
+{
+  "name": "Verma Alankar Jewelers",
+  "description": "Digital catalog browsing and custom order tracking for Verma Alankar Jewelers (Pro. Ganga Verma, Gram Pradhan Basdila).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
