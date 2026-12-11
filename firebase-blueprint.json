@@ -1,0 +1,233 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Jewelry Product",
+      "description": "Catalog jewelry product item stored in Verma Alankar Jewelers inventory",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "hindiName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "category": {
+          "type": "string",
+          "enum": ["all", "necklaces", "bridal", "bangles", "earrings", "rings", "mangalsutra", "silver-payal", "silver-pooja", "coins"]
+        },
+        "metal": {
+          "type": "string",
+          "enum": ["Gold 24K", "Gold 22K (916)", "Gold 18K", "Silver (925)"]
+        },
+        "purity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "weightGrams": { "type": "number" },
+        "estimatedPrice": { "type": "number" },
+        "makingChargePercent": { "type": "number" },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "hindiDescription": { "type": "string", "maxLength": 1000 },
+        "isBestSeller": { "type": "boolean" },
+        "isNewArrival": { "type": "boolean" },
+        "inStock": { "type": "boolean" },
+        "tags": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "id", "name", "hindiName", "category", "metal", "purity",
+        "weightGrams", "estimatedPrice", "makingChargePercent", "imageUrl",
+        "description", "hindiDescription", "inStock", "tags", "createdAt", "updatedAt", "updatedBy"
+      ]
+    },
+    "RatesSetting": {
+      "title": "Daily Gold and Silver Rates",
+      "description": "Live market rates configured by the shop owner",
+      "type": "object",
+      "properties": {
+        "lastUpdated": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "gold24kPer10g": { "type": "number" },
+        "gold22kPer10g": { "type": "number" },
+        "gold18kPer10g": { "type": "number" },
+        "silverPer10g": { "type": "number" },
+        "silverPerKg": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "lastUpdated", "gold24kPer10g", "gold22kPer10g", "gold18kPer10g",
+        "silverPer10g", "silverPerKg", "updatedAt", "updatedBy"
+      ]
+    },
+    "ShopSetting": {
+      "title": "Shop Administrative Settings",
+      "description": "Storefront notice and default configuration managed by owner",
+      "type": "object",
+      "properties": {
+        "shopOpen": { "type": "boolean" },
+        "announcementHindi": { "type": "string", "maxLength": 400 },
+        "announcementEnglish": { "type": "string", "maxLength": 400 },
+        "defaultMakingChargeGold": { "type": "number" },
+        "defaultMakingChargeSilver": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "shopOpen", "announcementHindi", "announcementEnglish",
+        "defaultMakingChargeGold", "defaultMakingChargeSilver", "updatedAt", "updatedBy"
+      ]
+    },
+    "CustomOrder": {
+      "title": "Custom Jewelry Order (Owner Private Record)",
+      "description": "Full order record with customer PII and financial ledger details, accessible only to verified owner",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "customerPhone": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "customerVillage": { "type": "string", "maxLength": 200 },
+        "orderDate": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "expectedDeliveryDate": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "ornamentType": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "metal": { "type": "string", "enum": ["Gold 24K", "Gold 22K (916)", "Gold 18K", "Silver (925)"] },
+        "targetWeightGrams": { "type": "number" },
+        "finalWeightGrams": { "type": "number" },
+        "estimatedTotal": { "type": "number" },
+        "advancePaid": { "type": "number" },
+        "balanceDue": { "type": "number" },
+        "purity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "customRequirements": { "type": "string", "maxLength": 1000 },
+        "referenceImage": { "type": "string", "maxLength": 1000 },
+        "currentStage": { "type": "string", "enum": ["booked", "design_cad", "crafting", "hallmarking", "ready", "delivered"] },
+        "milestones": { "type": "array" },
+        "karigarName": { "type": "string", "maxLength": 120 },
+        "hallmarkCertNo": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "orderId", "customerName", "customerPhone", "customerVillage",
+        "orderDate", "expectedDeliveryDate", "ornamentType", "metal",
+        "targetWeightGrams", "estimatedTotal", "advancePaid", "balanceDue",
+        "purity", "customRequirements", "currentStage", "milestones",
+        "createdAt", "updatedAt", "updatedBy"
+      ]
+    },
+    "OrderTrackingPublic": {
+      "title": "Sanitized Public Order Tracking Status",
+      "description": "Non-PII order progress snapshot lookup by exact orderId",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ornamentType": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "metal": { "type": "string", "enum": ["Gold 24K", "Gold 22K (916)", "Gold 18K", "Silver (925)"] },
+        "purity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetWeightGrams": { "type": "number" },
+        "finalWeightGrams": { "type": "number" },
+        "expectedDeliveryDate": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "currentStage": { "type": "string", "enum": ["booked", "design_cad", "crafting", "hallmarking", "ready", "delivered"] },
+        "milestones": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "orderId", "ornamentType", "metal", "purity", "targetWeightGrams",
+        "expectedDeliveryDate", "currentStage", "milestones", "updatedAt", "updatedBy"
+      ]
+    },
+    "CustomerRecord": {
+      "title": "Customer Profile and Balance",
+      "description": "Customer account and running balance managed exclusively by owner",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "village": { "type": "string", "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "totalBilled": { "type": "number" },
+        "totalPaid": { "type": "number" },
+        "balanceDue": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "id", "name", "phone", "village", "totalBilled", "totalPaid",
+        "balanceDue", "createdAt", "updatedAt", "updatedBy"
+      ]
+    },
+    "LedgerEntry": {
+      "title": "Customer Khata Ledger Entry",
+      "description": "Financial transaction or metal advance ledger entry managed exclusively by owner",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "type": { "type": "string", "enum": ["debit", "credit"] },
+        "amount": { "type": "number" },
+        "weightGrams": { "type": "number" },
+        "metal": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "date": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "orderId": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "id", "customerId", "customerName", "type", "amount",
+        "description", "date", "createdAt", "createdBy"
+      ]
+    },
+    "OwnerAllowlist": {
+      "title": "Authorized Owner Allowlist Entry",
+      "description": "Server-controlled owner role assignment",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["OWNER"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["uid", "email", "displayName", "role", "active", "createdAt", "updatedAt", "updatedBy"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable jewelry catalog items; owner-only writes"
+    },
+    "/settings/rates": {
+      "schema": { "$ref": "#/entities/RatesSetting" },
+      "description": "Publicly readable daily gold and silver rates; owner-only writes"
+    },
+    "/settings/shop": {
+      "schema": { "$ref": "#/entities/ShopSetting" },
+      "description": "Publicly readable shop announcements and defaults; owner-only writes"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/CustomOrder" },
+      "description": "Full customer orders containing PII and payment balances; strictly owner-only read and write"
+    },
+    "/orderTracking/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderTrackingPublic" },
+      "description": "Non-PII order status lookup by exact orderId; owner-only write"
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerRecord" },
+      "description": "Customer profiles and balances; strictly owner-only read and write"
+    },
+    "/ledger/{entryId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "Customer financial khata ledger entries; strictly owner-only read and write"
+    },
+    "/owners/{uid}": {
+      "schema": { "$ref": "#/entities/OwnerAllowlist" },
+      "description": "Authorized owner allowlist; readable by self/owner, writable only by bootstrapped primary owner"
+    }
+  }
+}

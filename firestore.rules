@@ -1,0 +1,450 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwner() {
+      return isSignedIn() && request.auth.token.email == 'laxmanverma.official.csf@gmail.com';
+    }
+
+    function isAllowlistedOwner() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/owners/$(request.auth.uid))
+        && get(/databases/$(database)/documents/owners/$(request.auth.uid)).data.role == 'OWNER'
+        && get(/databases/$(database)/documents/owners/$(request.auth.uid)).data.active == true;
+    }
+
+    function isOwner() {
+      return isBootstrappedOwner() || isAllowlistedOwner();
+    }
+
+    function isValidMetal(m) {
+      return m in ['Gold 24K', 'Gold 22K (916)', 'Gold 18K', 'Silver (925)'];
+    }
+
+    function isValidCategory(c) {
+      return c in [
+        'all', 'necklaces', 'bridal', 'bangles', 'earrings',
+        'rings', 'mangalsutra', 'silver-payal', 'silver-pooja', 'coins'
+      ];
+    }
+
+    function isValidStage(s) {
+      return s in ['booked', 'design_cad', 'crafting', 'hallmarking', 'ready', 'delivered'];
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'hindiName', 'category', 'metal', 'purity',
+          'weightGrams', 'estimatedPrice', 'makingChargePercent', 'imageUrl',
+          'description', 'hindiDescription', 'inStock', 'tags',
+          'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'hindiName', 'category', 'metal', 'purity',
+          'weightGrams', 'estimatedPrice', 'makingChargePercent', 'imageUrl',
+          'description', 'hindiDescription', 'isBestSeller', 'isNewArrival',
+          'inStock', 'tags', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.hindiName is string && data.hindiName.size() >= 1 && data.hindiName.size() <= 200
+        && isValidCategory(data.category)
+        && isValidMetal(data.metal)
+        && data.purity is string && data.purity.size() >= 1 && data.purity.size() <= 80
+        && data.weightGrams is number && data.weightGrams > 0 && data.weightGrams <= 50000
+        && data.estimatedPrice is number && data.estimatedPrice >= 0 && data.estimatedPrice <= 100000000
+        && data.makingChargePercent is number && data.makingChargePercent >= 0 && data.makingChargePercent <= 100
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 1000
+        && data.description is string && data.description.size() <= 1000
+        && data.hindiDescription is string && data.hindiDescription.size() <= 1000
+        && (!('isBestSeller' in data) || data.isBestSeller is bool)
+        && (!('isNewArrival' in data) || data.isNewArrival is bool)
+        && data.inStock is bool
+        && data.tags is list && data.tags.size() <= 15
+        && (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 50))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidRates(data) {
+      return data.keys().hasAll([
+          'lastUpdated', 'gold24kPer10g', 'gold22kPer10g', 'gold18kPer10g',
+          'silverPer10g', 'silverPerKg', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'lastUpdated', 'gold24kPer10g', 'gold22kPer10g', 'gold18kPer10g',
+          'silverPer10g', 'silverPerKg', 'updatedAt', 'updatedBy'
+        ])
+        && data.lastUpdated is string && data.lastUpdated.size() >= 1 && data.lastUpdated.size() <= 120
+        && data.gold24kPer10g is number && data.gold24kPer10g > 0 && data.gold24kPer10g <= 10000000
+        && data.gold22kPer10g is number && data.gold22kPer10g > 0 && data.gold22kPer10g <= 10000000
+        && data.gold18kPer10g is number && data.gold18kPer10g > 0 && data.gold18kPer10g <= 10000000
+        && data.silverPer10g is number && data.silverPer10g > 0 && data.silverPer10g <= 1000000
+        && data.silverPerKg is number && data.silverPerKg > 0 && data.silverPerKg <= 10000000
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidShopSettings(data) {
+      return data.keys().hasAll([
+          'shopOpen', 'announcementHindi', 'announcementEnglish',
+          'defaultMakingChargeGold', 'defaultMakingChargeSilver', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'shopOpen', 'announcementHindi', 'announcementEnglish',
+          'defaultMakingChargeGold', 'defaultMakingChargeSilver', 'updatedAt', 'updatedBy'
+        ])
+        && data.shopOpen is bool
+        && data.announcementHindi is string && data.announcementHindi.size() <= 400
+        && data.announcementEnglish is string && data.announcementEnglish.size() <= 400
+        && data.defaultMakingChargeGold is number && data.defaultMakingChargeGold >= 0 && data.defaultMakingChargeGold <= 50
+        && data.defaultMakingChargeSilver is number && data.defaultMakingChargeSilver >= 0 && data.defaultMakingChargeSilver <= 50
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderId', 'customerName', 'customerPhone', 'customerVillage',
+          'orderDate', 'expectedDeliveryDate', 'ornamentType', 'metal',
+          'targetWeightGrams', 'estimatedTotal', 'advancePaid', 'balanceDue',
+          'purity', 'customRequirements', 'currentStage', 'milestones',
+          'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'orderId', 'customerName', 'customerPhone', 'customerVillage',
+          'orderDate', 'expectedDeliveryDate', 'ornamentType', 'metal',
+          'targetWeightGrams', 'finalWeightGrams', 'estimatedTotal',
+          'advancePaid', 'balanceDue', 'purity', 'customRequirements',
+          'referenceImage', 'currentStage', 'milestones', 'karigarName',
+          'hallmarkCertNo', 'notes', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && isValidId(data.orderId)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 160
+        && data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 30
+        && data.customerVillage is string && data.customerVillage.size() <= 200
+        && data.orderDate is string && data.orderDate.size() >= 4 && data.orderDate.size() <= 40
+        && data.expectedDeliveryDate is string && data.expectedDeliveryDate.size() >= 4 && data.expectedDeliveryDate.size() <= 40
+        && data.ornamentType is string && data.ornamentType.size() >= 1 && data.ornamentType.size() <= 200
+        && isValidMetal(data.metal)
+        && data.targetWeightGrams is number && data.targetWeightGrams > 0 && data.targetWeightGrams <= 50000
+        && (!('finalWeightGrams' in data) || (data.finalWeightGrams is number && data.finalWeightGrams >= 0 && data.finalWeightGrams <= 50000))
+        && data.estimatedTotal is number && data.estimatedTotal >= 0 && data.estimatedTotal <= 100000000
+        && data.advancePaid is number && data.advancePaid >= 0 && data.advancePaid <= 100000000
+        && data.balanceDue is number && data.balanceDue >= 0 && data.balanceDue <= 100000000
+        && data.purity is string && data.purity.size() >= 1 && data.purity.size() <= 80
+        && data.customRequirements is string && data.customRequirements.size() <= 1000
+        && (!('referenceImage' in data) || (data.referenceImage is string && data.referenceImage.size() <= 1000))
+        && isValidStage(data.currentStage)
+        && data.milestones is list && data.milestones.size() >= 1 && data.milestones.size() <= 10
+        && data.milestones[0] is map
+        && (!('karigarName' in data) || (data.karigarName is string && data.karigarName.size() <= 120))
+        && (!('hallmarkCertNo' in data) || (data.hallmarkCertNo is string && data.hallmarkCertNo.size() <= 80))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidOrderTracking(data) {
+      return data.keys().hasAll([
+          'orderId', 'ornamentType', 'metal', 'purity', 'targetWeightGrams',
+          'expectedDeliveryDate', 'currentStage', 'milestones', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'orderId', 'ornamentType', 'metal', 'purity', 'targetWeightGrams',
+          'finalWeightGrams', 'expectedDeliveryDate', 'currentStage', 'milestones',
+          'updatedAt', 'updatedBy'
+        ])
+        && isValidId(data.orderId)
+        && data.ornamentType is string && data.ornamentType.size() >= 1 && data.ornamentType.size() <= 200
+        && isValidMetal(data.metal)
+        && data.purity is string && data.purity.size() >= 1 && data.purity.size() <= 80
+        && data.targetWeightGrams is number && data.targetWeightGrams > 0 && data.targetWeightGrams <= 50000
+        && (!('finalWeightGrams' in data) || (data.finalWeightGrams is number && data.finalWeightGrams >= 0 && data.finalWeightGrams <= 50000))
+        && data.expectedDeliveryDate is string && data.expectedDeliveryDate.size() >= 4 && data.expectedDeliveryDate.size() <= 40
+        && isValidStage(data.currentStage)
+        && data.milestones is list && data.milestones.size() >= 1 && data.milestones.size() <= 10
+        && data.milestones[0] is map
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'phone', 'village', 'totalBilled', 'totalPaid',
+          'balanceDue', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'phone', 'village', 'notes', 'totalBilled',
+          'totalPaid', 'balanceDue', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 30
+        && data.village is string && data.village.size() <= 200
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && data.totalBilled is number && data.totalBilled >= 0 && data.totalBilled <= 1000000000
+        && data.totalPaid is number && data.totalPaid >= 0 && data.totalPaid <= 1000000000
+        && data.balanceDue is number && data.balanceDue >= -1000000000 && data.balanceDue <= 1000000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidLedgerEntry(data) {
+      return data.keys().hasAll([
+          'id', 'customerId', 'customerName', 'type', 'amount',
+          'description', 'date', 'createdAt', 'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'id', 'customerId', 'customerName', 'type', 'amount',
+          'weightGrams', 'metal', 'description', 'date', 'orderId',
+          'createdAt', 'createdBy'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.customerId)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 160
+        && data.type in ['debit', 'credit']
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000000
+        && (!('weightGrams' in data) || (data.weightGrams is number && data.weightGrams >= 0 && data.weightGrams <= 50000))
+        && (!('metal' in data) || (data.metal is string && data.metal.size() <= 40))
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 500
+        && data.date is string && data.date.size() >= 4 && data.date.size() <= 40
+        && (!('orderId' in data) || (data.orderId is string && data.orderId.size() <= 64))
+        && data.createdAt is timestamp
+        && data.createdBy is string && data.createdBy == request.auth.uid;
+    }
+
+    function isValidOwnerDoc(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'role', 'active',
+          'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'active',
+          'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role == 'OWNER'
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // Collection Rules
+    // ---------------------------------------------------------
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Catalog products: Public read-only for browsing; Owner-only writes
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if resource.data.inStock in [true, false];
+      allow create: if isOwner()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().id == productId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'hindiName', 'category', 'metal', 'purity',
+          'weightGrams', 'estimatedPrice', 'makingChargePercent', 'imageUrl',
+          'description', 'hindiDescription', 'isBestSeller', 'isNewArrival',
+          'inStock', 'tags', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if isOwner() && isValidId(productId);
+    }
+
+    // Daily gold/silver rates: Public read-only; Owner-only writes
+    match /settings/rates {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isOwner()
+        && isValidRates(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner()
+        && isValidRates(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'lastUpdated', 'gold24kPer10g', 'gold22kPer10g', 'gold18kPer10g',
+          'silverPer10g', 'silverPerKg', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if false;
+    }
+
+    // Shop settings: Public read-only; Owner-only writes
+    match /settings/shop {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isOwner()
+        && isValidShopSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner()
+        && isValidShopSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'shopOpen', 'announcementHindi', 'announcementEnglish',
+          'defaultMakingChargeGold', 'defaultMakingChargeSilver', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if false;
+    }
+
+    // Full Orders (contains customer PII & payment balances): Strictly Owner-only
+    match /orders/{orderId} {
+      allow get: if isOwner() && isValidId(orderId);
+      allow list: if isOwner();
+      allow create: if isOwner()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().orderId == orderId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().orderId == existing().orderId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'customerName', 'customerPhone', 'customerVillage', 'orderDate',
+          'expectedDeliveryDate', 'ornamentType', 'metal', 'targetWeightGrams',
+          'finalWeightGrams', 'estimatedTotal', 'advancePaid', 'balanceDue',
+          'purity', 'customRequirements', 'referenceImage', 'currentStage',
+          'milestones', 'karigarName', 'hallmarkCertNo', 'notes', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if isOwner() && isValidId(orderId);
+    }
+
+    // Sanitized public order tracking lookup (no PII): exact get by orderId; Owner-only list/write
+    match /orderTracking/{orderId} {
+      allow get: if isValidId(orderId);
+      allow list: if isOwner();
+      allow create: if isOwner()
+        && isValidId(orderId)
+        && isValidOrderTracking(incoming())
+        && incoming().orderId == orderId
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner()
+        && isValidId(orderId)
+        && isValidOrderTracking(incoming())
+        && incoming().orderId == existing().orderId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'ornamentType', 'metal', 'purity', 'targetWeightGrams', 'finalWeightGrams',
+          'expectedDeliveryDate', 'currentStage', 'milestones', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if isOwner() && isValidId(orderId);
+    }
+
+    // Customers (PII & financial balance): Strictly Owner-only
+    match /customers/{customerId} {
+      allow get: if isOwner() && isValidId(customerId);
+      allow list: if isOwner();
+      allow create: if isOwner()
+        && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && incoming().id == customerId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner()
+        && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'phone', 'village', 'notes', 'totalBilled',
+          'totalPaid', 'balanceDue', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if isOwner() && isValidId(customerId);
+    }
+
+    // Ledger entries (khata-bahi): Strictly Owner-only
+    match /ledger/{entryId} {
+      allow get: if isOwner() && isValidId(entryId);
+      allow list: if isOwner();
+      allow create: if isOwner()
+        && isValidId(entryId)
+        && isValidLedgerEntry(incoming())
+        && incoming().id == entryId
+        && incoming().createdAt == request.time;
+      allow update: if isOwner()
+        && isValidId(entryId)
+        && isValidLedgerEntry(incoming())
+        && incoming().id == existing().id
+        && incoming().customerId == existing().customerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'customerName', 'type', 'amount', 'weightGrams', 'metal',
+          'description', 'date', 'orderId'
+        ]);
+      allow delete: if isOwner() && isValidId(entryId);
+    }
+
+    // Owner Allowlist: No self-registration; only bootstrapped primary owner can manage
+    match /owners/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isOwner());
+      allow list: if isOwner();
+      allow create: if isBootstrappedOwner()
+        && isValidId(uid)
+        && isValidOwnerDoc(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isBootstrappedOwner()
+        && isValidId(uid)
+        && isValidOwnerDoc(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'displayName', 'role', 'active', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if isBootstrappedOwner() && isValidId(uid) && uid != request.auth.uid;
+    }
+  }
+}

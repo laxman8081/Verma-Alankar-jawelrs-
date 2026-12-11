@@ -1,19 +1,30 @@
-import React, { useState } from 'react';
-import { CustomOrder, OrderStage } from '../types';
+import React, { useState, useEffect } from 'react';
+import { CustomOrder, OrderStage, OrderTrackingPublic } from '../types';
 import { formatINR, openWhatsApp, generateOrderWhatsAppMessage } from '../utils/formatters';
 import { SHOP_INFO } from '../data/catalogData';
-import { 
-  Search, CheckCircle2, Clock, Calendar, Phone, MapPin, 
-  FileText, ArrowRight, ShieldCheck, User, Sparkles, Printer, 
-  MessageCircle, AlertCircle, RefreshCw, ChevronRight, Check
+import { fetchPublicOrderTracking } from '../services/firestoreService';
+import {
+  Search,
+  Clock,
+  Calendar,
+  Phone,
+  FileText,
+  ShieldCheck,
+  Sparkles,
+  Printer,
+  MessageCircle,
+  AlertCircle,
+  ChevronRight,
+  Check,
+  Lock,
 } from 'lucide-react';
 
 interface OrderTrackingSectionProps {
   orders: CustomOrder[];
-  onSelectOrder?: (order: CustomOrder) => void;
   onRequestNewOrder: () => void;
+  isOwner: boolean;
   isStaffMode: boolean;
-  onUpdateOrderStatus?: (orderId: string, newStage: OrderStage, note?: string) => void;
+  onUpdateOrderStatus?: (orderId: string, newStage: OrderStage) => void;
 }
 
 const STAGE_CONFIG: Record<OrderStage, { label: string; hindiLabel: string; color: string; step: number }> = {
@@ -28,36 +39,68 @@ const STAGE_CONFIG: Record<OrderStage, { label: string; hindiLabel: string; colo
 export const OrderTrackingSection: React.FC<OrderTrackingSectionProps> = ({
   orders,
   onRequestNewOrder,
+  isOwner,
   isStaffMode,
   onUpdateOrderStatus,
 }) => {
   const [searchInput, setSearchInput] = useState('');
-  const [searchedOrder, setSearchedOrder] = useState<CustomOrder | null>(orders[0] || null);
+  const [searchedOrder, setSearchedOrder] = useState<CustomOrder | null>(isOwner ? orders[0] || null : null);
+  const [publicTrackingResult, setPublicTrackingResult] = useState<OrderTrackingPublic | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [showReceiptModal, setShowReceiptModal] = useState(false);
 
-  const handleSearch = (e?: React.FormEvent) => {
+  useEffect(() => {
+    if (isOwner && orders.length > 0 && !searchedOrder) {
+      setSearchedOrder(orders[0]);
+    }
+    if (!isOwner) {
+      setSearchedOrder(null);
+      setShowReceiptModal(false);
+    }
+  }, [isOwner, orders]);
+
+  const handleSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const query = searchInput.trim().toLowerCase();
+    const query = searchInput.trim();
     if (!query) return;
 
     setHasSearched(true);
-    const found = orders.find(
-      (o) =>
-        o.orderId.toLowerCase() === query ||
-        o.orderId.toLowerCase().includes(query) ||
-        o.customerPhone.includes(query) ||
-        o.customerName.toLowerCase().includes(query)
-    );
 
-    setSearchedOrder(found || null);
+    if (isOwner) {
+      const qLower = query.toLowerCase();
+      const found = orders.find(
+        (o) =>
+          o.orderId.toLowerCase() === qLower ||
+          o.orderId.toLowerCase().includes(qLower) ||
+          o.customerPhone.includes(qLower) ||
+          o.customerName.toLowerCase().includes(qLower)
+      );
+      setSearchedOrder(found || null);
+      return;
+    }
+
+    // Public visitor: exact Order ID lookup in sanitized orderTracking (zero PII)
+    setSearching(true);
+    try {
+      const result = await fetchPublicOrderTracking(query);
+      setPublicTrackingResult(result);
+    } catch {
+      setPublicTrackingResult(null);
+    } finally {
+      setSearching(false);
+    }
   };
 
   const handleQuickSelect = (order: CustomOrder) => {
+    if (!isOwner) return;
     setSearchedOrder(order);
     setSearchInput(order.orderId);
     setHasSearched(true);
   };
+
+  // Active display item (either full Owner order OR sanitized Public tracking summary)
+  const activeDisplay = isOwner ? searchedOrder : publicTrackingResult;
 
   return (
     <section className="py-6 sm:py-8 max-w-6xl mx-auto">
@@ -71,7 +114,9 @@ export const OrderTrackingSection: React.FC<OrderTrackingSectionProps> = ({
           अपने आभूषण ऑर्डर की स्थिति जांचें
         </h2>
         <p className="text-stone-600 text-sm mt-1.5">
-          ऑर्डर नंबर या मोबाइल नंबर दर्ज कर कारीगरी, हॉलमार्किंग एवं डिलीवरी की वर्तमान स्थिति देखें।
+          {isOwner
+            ? 'ऑर्डर नंबर, नाम या मोबाइल नंबर दर्ज कर पूरा ऑर्डर और भुगतान विवरण देखें।'
+            : 'गोपनीयता सुरक्षा हेतु अपना सटीक ऑर्डर नंबर (उदा: VAJ-2026-101) दर्ज कर आभूषण निर्माण की स्थिति देखें।'}
         </p>
       </div>
 
@@ -84,75 +129,95 @@ export const OrderTrackingSection: React.FC<OrderTrackingSectionProps> = ({
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="ऑर्डर नंबर (उदा: VAJ-2026-101) या मोबाइल नंबर दर्ज करें..."
+              placeholder={
+                isOwner
+                  ? 'ऑर्डर नंबर (उदा: VAJ-2026-101), नाम या मोबाइल नंबर दर्ज करें...'
+                  : 'अपना सटीक ऑर्डर नंबर दर्ज करें (उदा: VAJ-2026-101)...'
+              }
               className="w-full pl-12 pr-4 py-3 bg-stone-50 border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-600/50 focus:border-amber-600 text-sm sm:text-base font-medium"
             />
           </div>
           <button
             type="submit"
+            disabled={searching}
             className="px-6 py-3 bg-red-900 hover:bg-red-800 text-amber-200 font-bold text-sm sm:text-base rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 flex-shrink-0"
           >
             <Search className="w-4 h-4 text-amber-300" />
-            <span>ऑर्डर खोजें</span>
+            <span>{searching ? 'खोज रहे हैं...' : 'ऑर्डर खोजें'}</span>
           </button>
         </form>
 
-        {/* Quick Demo Test Buttons */}
-        <div className="mt-4 pt-3 border-t border-stone-100 flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-stone-500 font-medium">त्वरित डेमो ऑर्डर देखें:</span>
-          {orders.map((o) => (
-            <button
-              key={o.orderId}
-              type="button"
-              onClick={() => handleQuickSelect(o)}
-              className={`px-2.5 py-1 rounded-md border text-xs font-semibold transition-colors flex items-center gap-1.5 ${
-                searchedOrder?.orderId === o.orderId
-                  ? 'bg-amber-100 text-amber-950 border-amber-400'
-                  : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100'
-              }`}
-            >
-              <span>{o.orderId}</span>
-              <span className="text-[11px] text-stone-500">({o.customerName.split(' ')[0]})</span>
-            </button>
-          ))}
-        </div>
+        {/* Quick Select only shown to verified Owner to protect customer privacy */}
+        {isOwner && orders.length > 0 && (
+          <div className="mt-4 pt-3 border-t border-stone-100 flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-stone-500 font-medium">मालिक त्वरित चयन (Owner Quick Select):</span>
+            {orders.slice(0, 8).map((o) => (
+              <button
+                key={o.orderId}
+                type="button"
+                onClick={() => handleQuickSelect(o)}
+                className={`px-2.5 py-1 rounded-md border text-xs font-semibold transition-colors flex items-center gap-1.5 ${
+                  searchedOrder?.orderId === o.orderId
+                    ? 'bg-amber-100 text-amber-950 border-amber-400'
+                    : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100'
+                }`}
+              >
+                <span>{o.orderId}</span>
+                <span className="text-[11px] text-stone-500">({o.customerName.split(' ')[0]})</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {!isOwner && (
+          <div className="mt-3 pt-3 border-t border-stone-100 flex items-center gap-2 text-xs text-stone-500">
+            <Lock className="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" />
+            <span>
+              ग्राहक गोपनीयता सुरक्षा: पब्लिक मोड में केवल सटीक Order ID द्वारा निर्माण स्थिति दिखती है। मोबाइल व बकाया राशि केवल दुकान मालिक देख सकते हैं।
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Searched Order Results Card */}
-      {searchedOrder ? (
+      {activeDisplay ? (
         <div className="bg-white rounded-2xl border border-amber-300/80 shadow-md overflow-hidden mb-10">
           {/* Order Banner Header */}
           <div className="bg-gradient-to-r from-red-950 via-red-900 to-amber-950 text-white p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-1">
                 <span className="px-2.5 py-0.5 rounded bg-amber-400 text-red-950 font-mono font-bold text-xs">
-                  {searchedOrder.orderId}
+                  {activeDisplay.orderId}
                 </span>
-                <span className="text-xs text-amber-200 flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-amber-300" />
-                  ऑर्डर तिथि: {searchedOrder.orderDate}
-                </span>
+                {isOwner && searchedOrder && (
+                  <span className="text-xs text-amber-200 flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5 text-amber-300" />
+                    ऑर्डर तिथि: {searchedOrder.orderDate}
+                  </span>
+                )}
               </div>
               <h3 className="text-xl sm:text-2xl font-bold font-serif text-amber-100">
-                {searchedOrder.ornamentType}
+                {activeDisplay.ornamentType}
               </h3>
-              <p className="text-xs sm:text-sm text-amber-200/90 mt-1 flex items-center gap-2 flex-wrap">
-                <span className="font-semibold text-white">ग्राहक: {searchedOrder.customerName}</span>
-                <span>•</span>
-                <span>फोन: {searchedOrder.customerPhone}</span>
-                <span>•</span>
-                <span>स्थान: {searchedOrder.customerVillage}</span>
-              </p>
+              {isOwner && searchedOrder && (
+                <p className="text-xs sm:text-sm text-amber-200/90 mt-1 flex items-center gap-2 flex-wrap">
+                  <span className="font-semibold text-white">ग्राहक: {searchedOrder.customerName}</span>
+                  <span>•</span>
+                  <span>फोन: {searchedOrder.customerPhone}</span>
+                  <span>•</span>
+                  <span>स्थान: {searchedOrder.customerVillage}</span>
+                </p>
+              )}
             </div>
 
             {/* Current Stage Pill */}
             <div className="flex flex-col md:items-end gap-2">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-amber-300/40 text-amber-200 text-xs font-bold">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span>वर्तमान स्थिति: {STAGE_CONFIG[searchedOrder.currentStage].hindiLabel}</span>
+                <span>वर्तमान स्थिति: {STAGE_CONFIG[activeDisplay.currentStage].hindiLabel}</span>
               </div>
               <p className="text-xs text-amber-300/90 font-medium">
-                अपेक्षित डिलीवरी: <strong>{searchedOrder.expectedDeliveryDate}</strong>
+                अपेक्षित डिलीवरी: <strong>{activeDisplay.expectedDeliveryDate}</strong>
               </p>
             </div>
           </div>
@@ -164,52 +229,48 @@ export const OrderTrackingSection: React.FC<OrderTrackingSectionProps> = ({
               आभूषण निर्माण चरण एवं प्रगति (Work Timeline)
             </h4>
 
-            {/* Visual Milestones */}
             <div className="relative">
-              {/* Progress Line */}
               <div className="hidden md:block absolute top-5 left-8 right-8 h-1 bg-stone-200 -z-0">
-                <div 
+                <div
                   className="h-full bg-gradient-to-r from-red-800 to-amber-500 transition-all duration-500"
                   style={{
-                    width: `${((STAGE_CONFIG[searchedOrder.currentStage].step - 1) / 5) * 100}%`
+                    width: `${((STAGE_CONFIG[activeDisplay.currentStage].step - 1) / 5) * 100}%`,
                   }}
                 />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-6 gap-4 relative z-10">
-                {searchedOrder.milestones.map((milestone, idx) => {
-                  const isCurrent = milestone.stage === searchedOrder.currentStage;
+                {activeDisplay.milestones.map((milestone, idx) => {
+                  const isCurrent = milestone.stage === activeDisplay.currentStage;
                   const isPast = milestone.completed;
 
                   return (
-                    <div 
+                    <div
                       key={milestone.stage}
                       className={`flex md:flex-col items-start md:items-center gap-3 md:text-center p-3 md:p-2 rounded-xl transition-all ${
-                        isCurrent 
-                          ? 'bg-amber-100/80 md:bg-transparent border md:border-transparent border-amber-300' 
+                        isCurrent
+                          ? 'bg-amber-100/80 md:bg-transparent border md:border-transparent border-amber-300'
                           : ''
                       }`}
                     >
-                      {/* Step Circle */}
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 transition-transform ${
-                        isPast
-                          ? 'bg-emerald-600 text-white shadow-xs'
-                          : isCurrent
-                          ? 'bg-amber-500 text-red-950 ring-4 ring-amber-200 animate-bounce'
-                          : 'bg-stone-200 text-stone-500'
-                      }`}>
+                      <div
+                        className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 transition-transform ${
+                          isPast
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : isCurrent
+                            ? 'bg-amber-500 text-red-950 ring-4 ring-amber-200 animate-bounce'
+                            : 'bg-stone-200 text-stone-500'
+                        }`}
+                      >
                         {isPast ? <Check className="w-5 h-5 stroke-[3]" /> : idx + 1}
                       </div>
 
-                      {/* Content */}
                       <div className="flex-1 md:w-full">
                         <div className="font-bold text-xs sm:text-sm text-stone-900 leading-tight">
                           {milestone.hindiTitle.split('(')[0]}
                         </div>
                         {milestone.date && (
-                          <div className="text-[11px] font-medium text-amber-900 mt-1">
-                            {milestone.date}
-                          </div>
+                          <div className="text-[11px] font-medium text-amber-900 mt-1">{milestone.date}</div>
                         )}
                         <p className="text-[11px] text-stone-500 mt-1 line-clamp-2 md:line-clamp-3">
                           {milestone.description}
@@ -223,8 +284,8 @@ export const OrderTrackingSection: React.FC<OrderTrackingSectionProps> = ({
           </div>
 
           {/* Details Grid */}
-          <div className="p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Left: Ornament Specs */}
+          <div className={`p-5 sm:p-8 grid grid-cols-1 ${isOwner ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-6`}>
+            {/* Ornament Specs */}
             <div className="bg-stone-50 rounded-xl p-4 border border-stone-200 space-y-3">
               <h5 className="font-bold text-sm text-stone-800 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-amber-700" />
@@ -234,85 +295,76 @@ export const OrderTrackingSection: React.FC<OrderTrackingSectionProps> = ({
               <div className="space-y-2 text-xs">
                 <div className="flex justify-between py-1 border-b border-stone-200">
                   <span className="text-stone-500">धातु एवं शुद्धता:</span>
-                  <span className="font-bold text-stone-800">{searchedOrder.metal} ({searchedOrder.purity})</span>
+                  <span className="font-bold text-stone-800">
+                    {activeDisplay.metal} ({activeDisplay.purity})
+                  </span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-stone-200">
                   <span className="text-stone-500">अनुमानित लक्ष्य वजन:</span>
-                  <span className="font-bold text-stone-800">{searchedOrder.targetWeightGrams} ग्राम</span>
+                  <span className="font-bold text-stone-800">{activeDisplay.targetWeightGrams} ग्राम</span>
                 </div>
-                {searchedOrder.finalWeightGrams && (
+                {activeDisplay.finalWeightGrams && (
                   <div className="flex justify-between py-1 border-b border-stone-200">
                     <span className="text-stone-500">तैयार वजन (कंप्यूटर तौल):</span>
-                    <span className="font-bold text-emerald-800">{searchedOrder.finalWeightGrams} ग्राम</span>
+                    <span className="font-bold text-emerald-800">{activeDisplay.finalWeightGrams} ग्राम</span>
                   </div>
                 )}
-                {searchedOrder.karigarName && (
+                {isOwner && searchedOrder?.karigarName && (
                   <div className="flex justify-between py-1 border-b border-stone-200">
                     <span className="text-stone-500">कारीगर (Master Artisan):</span>
                     <span className="font-semibold text-stone-800">{searchedOrder.karigarName}</span>
                   </div>
                 )}
-                {searchedOrder.hallmarkCertNo && (
+                {isOwner && searchedOrder?.hallmarkCertNo && (
                   <div className="flex justify-between py-1 border-b border-stone-200">
                     <span className="text-stone-500">BIS हॉलमार्क कोड:</span>
                     <span className="font-mono font-bold text-amber-900">{searchedOrder.hallmarkCertNo}</span>
                   </div>
                 )}
               </div>
-
-              {searchedOrder.customRequirements && (
-                <div className="mt-3 p-2.5 bg-amber-50/70 border border-amber-200 rounded-lg text-xs text-amber-900">
-                  <strong className="block text-[11px] uppercase tracking-wider text-amber-800 mb-0.5">
-                    विशेष निर्देश:
-                  </strong>
-                  {searchedOrder.customRequirements}
-                </div>
-              )}
             </div>
 
-            {/* Middle: Accounts & Payments (बयाना रसीद) */}
-            <div className="bg-amber-50/50 rounded-xl p-4 border border-amber-200 space-y-3">
-              <h5 className="font-bold text-sm text-amber-950 flex items-center gap-1.5">
-                <FileText className="w-4 h-4 text-amber-800" />
-                लेखा-जोखा एवं भुगतान (Accounts)
-              </h5>
+            {/* Accounts & Payments: strictly Owner-only */}
+            {isOwner && searchedOrder && (
+              <div className="bg-amber-50/50 rounded-xl p-4 border border-amber-200 space-y-3">
+                <h5 className="font-bold text-sm text-amber-950 flex items-center gap-1.5">
+                  <FileText className="w-4 h-4 text-amber-800" />
+                  लेखा-जोखा एवं भुगतान (Accounts)
+                </h5>
 
-              <div className="space-y-2.5 text-xs">
-                <div className="flex justify-between items-center py-1 border-b border-amber-200/80">
-                  <span className="text-stone-600">कुल अनुमानित राशि:</span>
-                  <span className="font-bold text-base text-stone-900">
-                    {formatINR(searchedOrder.estimatedTotal)}
-                  </span>
-                </div>
+                <div className="space-y-2.5 text-xs">
+                  <div className="flex justify-between items-center py-1 border-b border-amber-200/80">
+                    <span className="text-stone-600">कुल अनुमानित राशि:</span>
+                    <span className="font-bold text-base text-stone-900">
+                      {formatINR(searchedOrder.estimatedTotal)}
+                    </span>
+                  </div>
 
-                <div className="flex justify-between items-center py-1 border-b border-amber-200/80">
-                  <span className="text-stone-600">अग्रिम बयाना जमा (Advance):</span>
-                  <span className="font-bold text-emerald-700">
-                    {formatINR(searchedOrder.advancePaid)}
-                  </span>
-                </div>
+                  <div className="flex justify-between items-center py-1 border-b border-amber-200/80">
+                    <span className="text-stone-600">अग्रिम बयाना जमा (Advance):</span>
+                    <span className="font-bold text-emerald-700">{formatINR(searchedOrder.advancePaid)}</span>
+                  </div>
 
-                <div className="flex justify-between items-center py-1 border-b border-amber-200/80 bg-white/60 p-2 rounded">
-                  <span className="text-stone-700 font-semibold">बाकी देय राशि (Balance):</span>
-                  <span className={`font-bold text-base ${
-                    searchedOrder.balanceDue === 0 ? 'text-emerald-700' : 'text-red-700'
-                  }`}>
-                    {searchedOrder.balanceDue === 0 ? 'पूर्ण चुकता (Paid)' : formatINR(searchedOrder.balanceDue)}
-                  </span>
+                  <div className="flex justify-between items-center py-1 border-b border-amber-200/80 bg-white/60 p-2 rounded">
+                    <span className="text-stone-700 font-semibold">बाकी देय राशि (Balance):</span>
+                    <span
+                      className={`font-bold text-base ${
+                        searchedOrder.balanceDue === 0 ? 'text-emerald-700' : 'text-red-700'
+                      }`}
+                    >
+                      {searchedOrder.balanceDue === 0 ? 'पूर्ण चुकता (Paid)' : formatINR(searchedOrder.balanceDue)}
+                    </span>
+                  </div>
                 </div>
               </div>
+            )}
 
-              <p className="text-[11px] text-stone-500 italic mt-2">
-                * अंतिम राशि डिलीवरी के दिन तैयार वजन एवं आभूषण के वास्तविक हॉलमार्क अनुसार तय की जाएगी।
-              </p>
-            </div>
-
-            {/* Right: Actions & WhatsApp Share */}
+            {/* Help & Contact */}
             <div className="flex flex-col justify-between space-y-3 bg-stone-50 rounded-xl p-4 border border-stone-200">
               <div>
                 <h5 className="font-bold text-sm text-stone-800 mb-2 flex items-center gap-1.5">
                   <Phone className="w-4 h-4 text-amber-700" />
-                  सहायता व रसीद
+                  सहायता व संपर्क
                 </h5>
                 <p className="text-xs text-stone-600 mb-4 leading-relaxed">
                   इस आभूषण के संबंध में किसी भी जानकारी के लिए सीधे गंगा वर्मा जी से संपर्क करें।
@@ -320,24 +372,28 @@ export const OrderTrackingSection: React.FC<OrderTrackingSectionProps> = ({
               </div>
 
               <div className="space-y-2">
-                <button
-                  onClick={() => setShowReceiptModal(true)}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-stone-800 hover:bg-stone-900 text-white font-semibold text-xs transition-colors shadow-xs"
-                >
-                  <Printer className="w-3.5 h-3.5 text-amber-300" />
-                  <span>डिजिटल रसीद पर्ची देखें (Receipt)</span>
-                </button>
+                {isOwner && searchedOrder && (
+                  <>
+                    <button
+                      onClick={() => setShowReceiptModal(true)}
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-stone-800 hover:bg-stone-900 text-white font-semibold text-xs transition-colors shadow-xs"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-amber-300" />
+                      <span>डिजिटल रसीद पर्ची देखें (Receipt)</span>
+                    </button>
 
-                <button
-                  onClick={() => {
-                    const msg = generateOrderWhatsAppMessage(searchedOrder);
-                    openWhatsApp(SHOP_INFO.whatsappNumber, msg);
-                  }}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-semibold text-xs transition-colors shadow-xs"
-                >
-                  <MessageCircle className="w-3.5 h-3.5 text-white" />
-                  <span>व्हाट्सएप पर स्टेटस भेजें</span>
-                </button>
+                    <button
+                      onClick={() => {
+                        const msg = generateOrderWhatsAppMessage(searchedOrder);
+                        openWhatsApp(SHOP_INFO.whatsappNumber, msg);
+                      }}
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-semibold text-xs transition-colors shadow-xs"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5 text-white" />
+                      <span>व्हाट्सएप पर स्टेटस भेजें</span>
+                    </button>
+                  </>
+                )}
 
                 <a
                   href={`tel:${SHOP_INFO.phone1}`}
@@ -350,14 +406,14 @@ export const OrderTrackingSection: React.FC<OrderTrackingSectionProps> = ({
             </div>
           </div>
 
-          {/* Staff Mode Controls if enabled */}
-          {isStaffMode && onUpdateOrderStatus && (
+          {/* Staff Mode Controls: ONLY when Owner is authenticated and Staff Mode is ON */}
+          {isOwner && isStaffMode && searchedOrder && onUpdateOrderStatus && (
             <div className="bg-amber-100/90 border-t border-amber-300 p-4 sm:p-5">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div>
                   <span className="text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-amber-700" />
-                    स्टाफ एडमिन कंट्रोल (गंगा वर्मा जी के लिए)
+                    मालिक एडमिन कंट्रोल (Verified Owner Only)
                   </span>
                   <p className="text-xs text-amber-800">
                     इस ऑर्डर की वर्तमान प्रगति को अगले चरण में ले जाएं या स्थिति बदलें।
@@ -393,100 +449,97 @@ export const OrderTrackingSection: React.FC<OrderTrackingSectionProps> = ({
           </div>
           <h3 className="text-lg font-bold text-stone-800">ऑर्डर नहीं मिला</h3>
           <p className="text-stone-500 text-sm mt-1 max-w-md mx-auto">
-            कृपया सही ऑर्डर आईडी (उदा: VAJ-2026-101) या मोबाइल नंबर जांचकर पुनः प्रयास करें।
+            कृपया सही ऑर्डर आईडी (उदा: VAJ-2026-101) जांचकर पुनः प्रयास करें या सीधे दुकान पर संपर्क करें।
           </p>
           <div className="mt-4 flex justify-center gap-2">
-            <button
-              onClick={() => handleQuickSelect(orders[0])}
-              className="px-4 py-2 rounded-lg bg-stone-100 hover:bg-stone-200 text-xs font-semibold text-stone-800"
-            >
-              नमूना ऑर्डर #101 देखें
-            </button>
             <button
               onClick={onRequestNewOrder}
               className="px-4 py-2 rounded-lg bg-red-900 text-amber-200 text-xs font-semibold hover:bg-red-800"
             >
-              नया ऑर्डर दर्ज करें
+              नया ऑर्डर अनुरोध भेजें
             </button>
           </div>
         </div>
       ) : null}
 
-      {/* All Active Orders List preview for shop customers */}
-      <div className="bg-white rounded-2xl border border-stone-200 p-5 sm:p-6 shadow-xs">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
-          <div>
-            <h3 className="font-bold text-base text-stone-900 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              दुकान के सक्रिय कस्टम ऑर्डर्स ({orders.length})
-            </h3>
-            <p className="text-xs text-stone-500">
-              विजयपुर व बसडिला शाखा में वर्तमान में तैयार हो रहे आभूषण
-            </p>
+      {/* Owner-Only Full Orders Table */}
+      {isOwner && (
+        <div className="bg-white rounded-2xl border border-stone-200 p-5 sm:p-6 shadow-xs">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 className="font-bold text-base text-stone-900 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-amber-600" />
+                दुकान के सक्रिय कस्टम ऑर्डर्स ({orders.length}) — Owner View
+              </h3>
+              <p className="text-xs text-stone-500">
+                विजयपुर व बसडिला शाखा में वर्तमान में तैयार हो रहे आभूषण
+              </p>
+            </div>
+
+            <button
+              onClick={onRequestNewOrder}
+              className="px-3.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5"
+            >
+              <span>+ नया कस्टम ऑर्डर दर्ज करें</span>
+            </button>
           </div>
 
-          <button
-            onClick={onRequestNewOrder}
-            className="px-3.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5"
-          >
-            <span>+ नया कस्टम ऑर्डर दें</span>
-          </button>
-        </div>
-
-        <div className="divide-y divide-stone-100">
-          {orders.map((ord) => (
-            <div
-              key={ord.orderId}
-              onClick={() => handleQuickSelect(ord)}
-              className={`py-3.5 px-3 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer transition-colors ${
-                searchedOrder?.orderId === ord.orderId
-                  ? 'bg-amber-50/80 border border-amber-200'
-                  : 'hover:bg-stone-50'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs ${
-                  ord.currentStage === 'ready' 
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-amber-100 text-amber-900'
-                }`}>
-                  {ord.metal.includes('Silver') ? 'Ag' : 'Au'}
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-xs text-red-950">{ord.orderId}</span>
-                    <span className="font-semibold text-sm text-stone-900">{ord.customerName}</span>
-                    <span className="text-[11px] text-stone-500">({ord.customerVillage})</span>
+          <div className="divide-y divide-stone-100">
+            {orders.map((ord) => (
+              <div
+                key={ord.orderId}
+                onClick={() => handleQuickSelect(ord)}
+                className={`py-3.5 px-3 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer transition-colors ${
+                  searchedOrder?.orderId === ord.orderId
+                    ? 'bg-amber-50/80 border border-amber-200'
+                    : 'hover:bg-stone-50'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs ${
+                      ord.currentStage === 'ready'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-900'
+                    }`}
+                  >
+                    {ord.metal.includes('Silver') ? 'Ag' : 'Au'}
                   </div>
-                  <p className="text-xs text-stone-600 font-medium">{ord.ornamentType}</p>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-xs text-red-950">{ord.orderId}</span>
+                      <span className="font-semibold text-sm text-stone-900">{ord.customerName}</span>
+                      <span className="text-[11px] text-stone-500">({ord.customerVillage})</span>
+                    </div>
+                    <p className="text-xs text-stone-600 font-medium">{ord.ornamentType}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 self-end sm:self-center">
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                      ord.currentStage === 'ready'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-900'
+                    }`}
+                  >
+                    {STAGE_CONFIG[ord.currentStage].hindiLabel}
+                  </span>
+
+                  <span className="text-xs font-bold text-stone-800">{formatINR(ord.estimatedTotal)}</span>
+
+                  <ChevronRight className="w-4 h-4 text-stone-400" />
                 </div>
               </div>
-
-              <div className="flex items-center gap-3 self-end sm:self-center">
-                <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
-                  ord.currentStage === 'ready'
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-amber-100 text-amber-900'
-                }`}>
-                  {STAGE_CONFIG[ord.currentStage].hindiLabel}
-                </span>
-
-                <span className="text-xs font-bold text-stone-800">
-                  {formatINR(ord.estimatedTotal)}
-                </span>
-
-                <ChevronRight className="w-4 h-4 text-stone-400" />
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Digital Receipt Modal */}
-      {showReceiptModal && searchedOrder && (
+      {/* Digital Receipt Modal (Owner Only) */}
+      {isOwner && showReceiptModal && searchedOrder && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-amber-300 relative my-8">
-            {/* Close button */}
             <button
               onClick={() => setShowReceiptModal(false)}
               className="absolute top-4 right-4 text-stone-400 hover:text-stone-700 text-sm font-bold w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center"
@@ -494,17 +547,14 @@ export const OrderTrackingSection: React.FC<OrderTrackingSectionProps> = ({
               ✕
             </button>
 
-            {/* Receipt Header matching authentic shop poster */}
             <div className="text-center pb-4 border-b-2 border-dashed border-stone-300">
-              <div className="inline-block bg-red-950 text-amber-300 px-3 py-1 rounded-full font-serif font-extrabold text-sm mb-1 tracking-wider">
-                💎 VAJ • SINCE 1998
-              </div>
-              <h3 className="text-xl font-bold font-serif text-red-950">
-                वर्मा अलंकार ज्वेलर्स
-              </h3>
-              <p className="text-xs font-semibold text-stone-700">
-                प्रो. गंगा वर्मा (ग्राम प्रधान - बसडिला)
-              </p>
+              <img
+                src="/assets/aistudio/1000458525-removebg-preview_bca9c03d.png"
+                alt="VAJ Logo"
+                className="w-14 h-14 mx-auto mb-1 object-contain"
+              />
+              <h3 className="text-xl font-bold font-serif text-red-950">वर्मा अलंकार ज्वेलर्स</h3>
+              <p className="text-xs font-semibold text-stone-700">प्रो. गंगा वर्मा (ग्राम प्रधान - बसडिला)</p>
               <p className="text-[11px] text-stone-500 mt-0.5">
                 विजयपुर बाजार, RC RAO स्कूल के पास, कुशवाहा चौराहा, बसडिला
               </p>
@@ -516,7 +566,6 @@ export const OrderTrackingSection: React.FC<OrderTrackingSectionProps> = ({
               </div>
             </div>
 
-            {/* Receipt Body */}
             <div className="py-4 space-y-3 text-xs">
               <div className="flex justify-between">
                 <span className="text-stone-500">रसीद / ऑर्डर सं.:</span>
@@ -532,7 +581,9 @@ export const OrderTrackingSection: React.FC<OrderTrackingSectionProps> = ({
               </div>
               <div className="flex justify-between">
                 <span className="text-stone-500">मोबाइल / पता:</span>
-                <span className="text-stone-800">{searchedOrder.customerPhone} ({searchedOrder.customerVillage})</span>
+                <span className="text-stone-800">
+                  {searchedOrder.customerPhone} ({searchedOrder.customerVillage})
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-stone-500">डिलीवरी की तिथि:</span>
@@ -567,13 +618,8 @@ export const OrderTrackingSection: React.FC<OrderTrackingSectionProps> = ({
                   <span className="font-bold text-red-900">{formatINR(searchedOrder.balanceDue)}</span>
                 </div>
               </div>
-
-              <div className="text-[10px] text-stone-500 text-center pt-2">
-                * यह एक वैध डिजिटल रसीद पर्ची है। आभूषण प्राप्त करते समय कृपया इसे दिखाएं।
-              </div>
             </div>
 
-            {/* Modal Actions */}
             <div className="mt-4 pt-3 border-t border-stone-200 flex gap-2">
               <button
                 onClick={() => window.print()}

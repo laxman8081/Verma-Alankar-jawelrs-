@@ -8,15 +8,19 @@ import {
 } from 'lucide-react';
 
 interface CustomOrderFormProps {
-  onOrderCreated: (newOrder: CustomOrder) => void;
+  onOrderCreated: (newOrder: CustomOrder) => Promise<void> | void;
   initialItem?: JewelryItem | null;
   onClose?: () => void;
+  isOwner: boolean;
+  isStaffMode: boolean;
 }
 
 export const CustomOrderForm: React.FC<CustomOrderFormProps> = ({
   onOrderCreated,
   initialItem,
   onClose,
+  isOwner,
+  isStaffMode,
 }) => {
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -79,7 +83,7 @@ export const CustomOrderForm: React.FC<CustomOrderFormProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const orderNumber = Math.floor(100 + Math.random() * 900);
@@ -97,8 +101,11 @@ export const CustomOrderForm: React.FC<CustomOrderFormProps> = ({
       metal,
       targetWeightGrams: Number(targetWeightGrams) || 20,
       estimatedTotal: Number(estimatedBudget) || 150000,
-      advancePaid: Number(advancePaid) || 0,
-      balanceDue: Math.max(0, (Number(estimatedBudget) || 150000) - (Number(advancePaid) || 0)),
+      advancePaid: isOwner && isStaffMode ? Number(advancePaid) || 0 : 0,
+      balanceDue: Math.max(
+        0,
+        (Number(estimatedBudget) || 150000) - (isOwner && isStaffMode ? Number(advancePaid) || 0 : 0)
+      ),
       purity: metal.includes('916') ? '916 BIS Hallmark' : metal.includes('Silver') ? '92.5% Sterling' : 'Certified 24K',
       customRequirements,
       referenceImage: imagePreview || undefined,
@@ -109,7 +116,7 @@ export const CustomOrderForm: React.FC<CustomOrderFormProps> = ({
           stage: 'booked',
           title: 'Order Booked & Advance Logged',
           hindiTitle: 'ऑर्डर दर्ज एवं बयाना रसीद जारी',
-          description: `Order registered with Ganga Verma ji at Verma Alankar Jewelers. Advance of ₹${Number(advancePaid).toLocaleString('en-IN')} logged.`,
+          description: `Order registered with Ganga Verma ji at Verma Alankar Jewelers.`,
           date: `${today}, 11:00 AM`,
           completed: true,
         },
@@ -151,7 +158,9 @@ export const CustomOrderForm: React.FC<CustomOrderFormProps> = ({
       ],
     };
 
-    onOrderCreated(newOrder);
+    if (isOwner && isStaffMode) {
+      await onOrderCreated(newOrder);
+    }
     setCreatedOrder(newOrder);
   };
 
@@ -316,19 +325,21 @@ export const CustomOrderForm: React.FC<CustomOrderFormProps> = ({
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  अग्रिम बयाना राशि (Advance Deposit ₹)
-                </label>
-                <input
-                  type="number"
-                  step="500"
-                  value={advancePaid}
-                  onChange={(e) => setAdvancePaid(parseFloat(e.target.value) || 0)}
-                  placeholder="बयाना राशि"
-                  className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-lg text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
-                />
-              </div>
+              {isOwner && isStaffMode && (
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    अग्रिम बयाना राशि (Advance Deposit ₹)
+                  </label>
+                  <input
+                    type="number"
+                    step="500"
+                    value={advancePaid}
+                    onChange={(e) => setAdvancePaid(parseFloat(e.target.value) || 0)}
+                    placeholder="बयाना राशि"
+                    className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-lg text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
@@ -446,7 +457,11 @@ export const CustomOrderForm: React.FC<CustomOrderFormProps> = ({
               className="w-full sm:w-auto px-8 py-3 bg-gradient-to-r from-red-900 to-amber-800 hover:from-red-950 hover:to-amber-900 text-amber-200 font-bold text-sm sm:text-base rounded-xl transition-all shadow-md flex items-center justify-center gap-2"
             >
               <Sparkles className="w-4 h-4 text-amber-300" />
-              <span>कस्टम ऑर्डर बुक करें & रसीद बनाएं</span>
+              <span>
+                {isOwner && isStaffMode
+                  ? 'कस्टम ऑर्डर बुक करें & रसीद बनाएं'
+                  : 'कस्टम ऑर्डर अनुरोध तैयार करें (WhatsApp)'}
+              </span>
               <ArrowRight className="w-4 h-4 text-amber-300" />
             </button>
           </div>
@@ -462,15 +477,19 @@ export const CustomOrderForm: React.FC<CustomOrderFormProps> = ({
             </div>
 
             <h3 className="text-xl font-bold font-serif text-stone-900">
-              कस्टम ऑर्डर सफलतापूर्वक दर्ज हुआ!
+              {isOwner && isStaffMode
+                ? 'कस्टम ऑर्डर सफलतापूर्वक दर्ज हुआ!'
+                : 'कस्टम ऑर्डर पूछताछ पर्ची तैयार है!'}
             </h3>
             <p className="text-xs text-stone-600 mt-1">
-              वर्मा अलंकार ज्वेलर्स (प्रो. गंगा वर्मा) में आपका स्वागत है।
+              {isOwner && isStaffMode
+                ? 'वर्मा अलंकार ज्वेलर्स डेटाबेस में सुरक्षित दर्ज हो गया।'
+                : 'पुष्टि एवं बुकिंग के लिए कृपया नीचे दिए बटन से गंगा वर्मा जी को व्हाट्सएप भेजें।'}
             </p>
 
             <div className="my-4 p-4 bg-amber-50 rounded-xl border border-amber-200 text-left space-y-2 text-xs">
               <div className="flex justify-between">
-                <span className="text-stone-600">ऑर्डर संख्या (Order ID):</span>
+                <span className="text-stone-600">अनुरोध संख्या (Ref ID):</span>
                 <span className="font-mono font-bold text-red-950 text-sm">{createdOrder.orderId}</span>
               </div>
               <div className="flex justify-between">
@@ -482,13 +501,15 @@ export const CustomOrderForm: React.FC<CustomOrderFormProps> = ({
                 <span className="font-semibold text-stone-800">{createdOrder.ornamentType}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-stone-600">अनुमानित कुल राशि:</span>
+                <span className="text-stone-600">अनुमानित बजट:</span>
                 <span className="font-bold text-stone-900">{formatINR(createdOrder.estimatedTotal)}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-stone-600">बयाना जमा:</span>
-                <span className="font-bold text-emerald-700">{formatINR(createdOrder.advancePaid)}</span>
-              </div>
+              {isOwner && isStaffMode && (
+                <div className="flex justify-between">
+                  <span className="text-stone-600">बयाना जमा:</span>
+                  <span className="font-bold text-emerald-700">{formatINR(createdOrder.advancePaid)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="text-stone-600">डिलीवरी की तिथि:</span>
                 <span className="font-bold text-red-900">{createdOrder.expectedDeliveryDate}</span>
@@ -496,7 +517,9 @@ export const CustomOrderForm: React.FC<CustomOrderFormProps> = ({
             </div>
 
             <p className="text-xs text-stone-500 mb-4">
-              आप इस ऑर्डर आईडी <strong>{createdOrder.orderId}</strong> से कभी भी लाइव ट्रैकिंग कर सकते हैं।
+              {isOwner && isStaffMode
+                ? `आप इस ऑर्डर आईडी ${createdOrder.orderId} से लाइव ट्रैकिंग कर सकते हैं।`
+                : 'दुकान मालिक द्वारा ऑर्डर स्वीकार होने पर आपको लाइव ट्रैकिंग आईडी प्राप्त होगी।'}
             </p>
 
             <div className="space-y-2">

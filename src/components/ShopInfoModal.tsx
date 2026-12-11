@@ -1,8 +1,16 @@
 import React from 'react';
 import { SHOP_INFO } from '../data/catalogData';
-import { 
-  X, Phone, MapPin, Clock, ShieldCheck, Gem, 
-  Sparkles, Gift, MessageCircle, Award, Navigation 
+import {
+  X,
+  Phone,
+  MapPin,
+  Clock,
+  ShieldCheck,
+  Gem,
+  Sparkles,
+  Gift,
+  MessageCircle,
+  Code2,
 } from 'lucide-react';
 
 interface ShopInfoModalProps {
@@ -12,7 +20,6 @@ interface ShopInfoModalProps {
 
 export const ShopInfoModal: React.FC<ShopInfoModalProps> = ({
   onClose,
-  onOpenCustomOrder,
 }) => {
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
@@ -25,31 +32,50 @@ export const ShopInfoModal: React.FC<ShopInfoModalProps> = ({
           <X className="w-4 h-4" />
         </button>
 
-        {/* Header with VAJ Emblem */}
+        {/* Header with Official VAJ Logo */}
         <div className="text-center pb-6 border-b border-stone-200">
-          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-red-950 via-red-900 to-amber-900 mx-auto mb-3 flex flex-col items-center justify-center border-2 border-amber-400 shadow-md">
-            <span className="text-sm font-extrabold text-amber-300 tracking-wider">💎 VAJ</span>
-            <span className="text-[8px] text-amber-200 font-medium">SINCE 1998</span>
+          <div className="w-20 h-20 rounded-full bg-white mx-auto mb-3 flex items-center justify-center border-2 border-amber-400 shadow-md p-1 overflow-hidden">
+            <img
+              src="/assets/aistudio/1000458525-removebg-preview_bca9c03d.png"
+              alt="Verma Alankar Jewelers Logo"
+              className="w-full h-full object-contain"
+            />
           </div>
 
           <h2 className="text-2xl sm:text-3xl font-bold font-serif text-red-950">
             वर्मा अलंकार ज्वेलर्स
           </h2>
           <p className="text-sm font-semibold text-stone-700 mt-0.5">
-            Verma Alankar Jewelers
+            Verma Alankar Jewelers • Est. 1998
           </p>
 
-          <div className="mt-2 inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-950 font-bold text-xs border border-amber-300">
-            प्रोप्राइटर: गंगा वर्मा (ग्राम प्रधान - बसडिला)
+          {/* Owner Photo & Title Showcase */}
+          <div className="mt-4 inline-flex items-center gap-3.5 px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-300 shadow-xs text-left">
+            <img
+              src="/assets/aistudio/IMG-20261108-WA0000_15f84323.jpg"
+              alt="गंगा वर्मा - प्रोप्राइटर"
+              className="w-14 h-14 rounded-full object-cover border-2 border-amber-500 shadow-sm flex-shrink-0"
+            />
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-red-900 bg-amber-200 px-2 py-0.5 rounded">
+                प्रोप्राइटर (Shop Owner)
+              </span>
+              <div className="text-sm sm:text-base font-bold text-red-950 mt-0.5">
+                गंगा वर्मा
+              </div>
+              <div className="text-xs text-amber-900 font-medium">
+                ग्राम प्रधान - बसडिला
+              </div>
+            </div>
           </div>
 
-          <p className="text-xs text-amber-900 italic mt-2">
+          <p className="text-xs text-amber-900 italic mt-3">
             "आपकी अपनी विश्वसनीय ज्वेलरी दुकान • हर खुशी के लिए खास आभूषण"
           </p>
         </div>
 
         {/* Features from the brand poster */}
-        <div className="py-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="py-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div className="p-3.5 bg-amber-50/70 rounded-xl border border-amber-200 flex items-start gap-3">
             <div className="w-9 h-9 rounded-lg bg-amber-200 text-amber-900 flex items-center justify-center flex-shrink-0">
               <Gem className="w-5 h-5" />
@@ -108,14 +134,12 @@ export const ShopInfoModal: React.FC<ShopInfoModalProps> = ({
         </div>
 
         {/* Address & Contact Info Box */}
-        <div className="p-4 bg-stone-50 rounded-xl border border-stone-200 text-xs space-y-3">
+        <div className="p-4 bg-stone-50 rounded-xl border border-stone-200 text-xs space-y-2.5">
           <div className="flex items-start gap-2.5">
             <MapPin className="w-4 h-4 text-red-800 flex-shrink-0 mt-0.5" />
             <div>
               <strong className="block text-stone-800 text-xs sm:text-sm">दुकान का पता (Store Address):</strong>
-              <p className="text-stone-600 mt-0.5">
-                {SHOP_INFO.address}
-              </p>
+              <p className="text-stone-600 mt-0.5">{SHOP_INFO.address}</p>
             </div>
           </div>
 
@@ -146,8 +170,27 @@ export const ShopInfoModal: React.FC<ShopInfoModalProps> = ({
           </div>
         </div>
 
+        {/* Website Developer Card (Laxman Verma) */}
+        <div className="mt-4 p-3.5 bg-gradient-to-r from-stone-900 to-red-950 text-white rounded-xl border border-amber-400/40 flex items-center gap-3.5">
+          <img
+            src="/assets/aistudio/laxman-professional_c16af4b7.jpg"
+            alt="Laxman Verma - Website Developer"
+            className="w-12 h-12 rounded-full object-cover border-2 border-amber-400 flex-shrink-0"
+          />
+          <div className="text-xs">
+            <div className="flex items-center gap-1.5 text-amber-300 font-bold text-[10px] uppercase tracking-wider">
+              <Code2 className="w-3.5 h-3.5" />
+              <span>Website & App Developer</span>
+            </div>
+            <div className="font-bold text-sm text-white">Laxman Verma (लक्ष्मण वर्मा)</div>
+            <div className="text-[11px] text-amber-200/80">
+              Verma Alankar Jewelers Digital Platform & Security Architecture
+            </div>
+          </div>
+        </div>
+
         {/* Actions */}
-        <div className="mt-6 flex flex-col sm:flex-row gap-2.5">
+        <div className="mt-5 flex flex-col sm:flex-row gap-2.5">
           <a
             href={`tel:${SHOP_INFO.phone1}`}
             className="flex-1 py-2.5 px-4 rounded-xl bg-red-900 hover:bg-red-800 text-amber-200 font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors"
@@ -157,7 +200,9 @@ export const ShopInfoModal: React.FC<ShopInfoModalProps> = ({
           </a>
 
           <a
-            href={`https://wa.me/91${SHOP_INFO.whatsappNumber}?text=${encodeURIComponent('नमस्ते गंगा वर्मा जी, वर्मा अलंकार ज्वेलर्स में दुकान विजिट या आभूषण के लिए जानकारी चाहिए।')}`}
+            href={`https://wa.me/91${SHOP_INFO.whatsappNumber}?text=${encodeURIComponent(
+              'नमस्ते गंगा वर्मा जी, वर्मा अलंकार ज्वेलर्स में दुकान विजिट या आभूषण के लिए जानकारी चाहिए।'
+            )}`}
             target="_blank"
             rel="noopener noreferrer"
             className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors"

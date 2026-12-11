@@ -111,21 +111,43 @@ export const CatalogSection: React.FC<CatalogSectionProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row md:flex-col gap-3 w-full md:w-auto">
-            <button
-              onClick={() => onRequestCustomOrder()}
-              className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-red-950 font-bold text-sm shadow-md transition-all transform hover:-translate-y-0.5"
-            >
-              <Sparkles className="w-4 h-4 text-red-900" />
-              <span>कस्टम आभूषण आर्डर करें</span>
-            </button>
-            <button
-              onClick={onOpenCalculator}
-              className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-amber-300/40 text-amber-100 font-semibold text-sm transition-all"
-            >
-              <Scale className="w-4 h-4 text-amber-300" />
-              <span>सोने-चांदी का भाव निकालें</span>
-            </button>
+          <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
+            {/* Owner Portrait Card */}
+            <div className="flex items-center gap-3 bg-black/35 backdrop-blur-xs border border-amber-400/40 rounded-2xl p-3 pr-4 shadow-lg">
+              <img
+                src="/assets/aistudio/IMG-20261108-WA0000_15f84323.jpg"
+                alt="गंगा वर्मा - प्रोप्राइटर, वर्मा अलंकार ज्वेलर्स"
+                className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover border-2 border-amber-400 shadow-md flex-shrink-0"
+              />
+              <div className="text-left">
+                <span className="inline-block text-[10px] font-bold uppercase tracking-wider bg-amber-400 text-red-950 px-2 py-0.5 rounded mb-1">
+                  प्रोप्राइटर (Owner)
+                </span>
+                <div className="font-bold text-sm sm:text-base text-amber-100 font-serif leading-tight">
+                  गंगा वर्मा
+                </div>
+                <div className="text-[11px] text-amber-300 font-medium mt-0.5">
+                  ग्राम प्रधान - बसडिला
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 w-full sm:w-auto">
+              <button
+                onClick={() => onRequestCustomOrder()}
+                className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-red-950 font-bold text-sm shadow-md transition-all transform hover:-translate-y-0.5"
+              >
+                <Sparkles className="w-4 h-4 text-red-900" />
+                <span>कस्टम आभूषण आर्डर करें</span>
+              </button>
+              <button
+                onClick={onOpenCalculator}
+                className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-amber-300/40 text-amber-100 font-semibold text-sm transition-all"
+              >
+                <Scale className="w-4 h-4 text-amber-300" />
+                <span>सोने-चांदी का भाव निकालें</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

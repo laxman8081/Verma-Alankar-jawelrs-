@@ -72,6 +72,18 @@ export interface CustomOrder {
   notes?: string;
 }
 
+export interface OrderTrackingPublic {
+  orderId: string;
+  ornamentType: string;
+  metal: MetalType;
+  purity: string;
+  targetWeightGrams: number;
+  finalWeightGrams?: number;
+  expectedDeliveryDate: string;
+  currentStage: OrderStage;
+  milestones: OrderMilestone[];
+}
+
 export interface DailyGoldSilverRates {
   lastUpdated: string;
   gold24kPer10g: number;
@@ -79,4 +91,44 @@ export interface DailyGoldSilverRates {
   gold18kPer10g: number;
   silverPer10g: number;
   silverPerKg: number;
+}
+
+export interface ShopSettings {
+  shopOpen: boolean;
+  announcementHindi: string;
+  announcementEnglish: string;
+  defaultMakingChargeGold: number;
+  defaultMakingChargeSilver: number;
+}
+
+export interface CustomerRecord {
+  id: string;
+  name: string;
+  phone: string;
+  village: string;
+  notes?: string;
+  totalBilled: number;
+  totalPaid: number;
+  balanceDue: number;
+}
+
+export interface LedgerEntry {
+  id: string;
+  customerId: string;
+  customerName: string;
+  type: 'debit' | 'credit';
+  amount: number;
+  weightGrams?: number;
+  metal?: string;
+  description: string;
+  date: string;
+  orderId?: string;
+}
+
+export interface OwnerAllowlistEntry {
+  uid: string;
+  email: string;
+  displayName: string;
+  role: 'OWNER';
+  active: boolean;
 }

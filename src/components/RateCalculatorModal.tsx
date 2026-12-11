@@ -52,10 +52,10 @@ export const RateCalculatorModal: React.FC<RateCalculatorModalProps> = ({
   const gstAmount = includeGst ? subtotal * 0.03 : 0;
   const totalAmount = Math.round(subtotal + gstAmount);
 
-  const handleSaveRates = (e: React.FormEvent) => {
+  const handleSaveRates = async (e: React.FormEvent) => {
     e.preventDefault();
     if (onUpdateRates) {
-      onUpdateRates(tempRates);
+      await onUpdateRates(tempRates);
     }
     setIsEditingRates(false);
   };
